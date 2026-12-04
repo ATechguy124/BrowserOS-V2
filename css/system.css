@@ -1,0 +1,391 @@
+:root {
+    --bg-glass: rgba(20, 24, 34, 0.78);
+    --bg-glass-light: rgba(255, 255, 255, 0.1);
+    --border-glass: rgba(255, 255, 255, 0.15);
+    --accent: #3b82f6;
+    --accent-hover: #2563eb;
+    --text-main: #f8fafc;
+    --text-muted: #94a3b8;
+    --shadow-win: 0 20px 50px rgba(0, 0, 0, 0.5);
+    --font-sys: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --font-mono: "Fira Code", "Courier New", monospace;
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+}
+
+body, html {
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    font-family: var(--font-sys);
+    color: var(--text-main);
+    background: #000;
+}
+
+/* Boot Screen */
+#boot-screen {
+    position: fixed;
+    inset: 0;
+    background: #090d16;
+    z-index: 99999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: opacity 0.6s ease;
+}
+
+#boot-screen.fade-out {
+    opacity: 0;
+    pointer-events: none;
+}
+
+.boot-logo {
+    text-align: center;
+}
+
+.boot-logo h1 {
+    font-size: 2.5rem;
+    font-weight: 300;
+    letter-spacing: 2px;
+    margin: 15px 0 5px;
+}
+
+.boot-logo span {
+    font-weight: 700;
+    color: var(--accent);
+}
+
+#boot-status {
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    font-family: var(--font-mono);
+}
+
+.spinner {
+    width: 48px;
+    height: 48px;
+    border: 3px solid rgba(59, 130, 246, 0.2);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    margin: 0 auto;
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Desktop & Wallpapers */
+#desktop {
+    width: 100%;
+    height: 100%;
+    position: relative;
+    background-size: cover;
+    background-position: center;
+    transition: background 0.5s ease;
+}
+
+.wallpaper-nebula {
+    background: radial-gradient(circle at 20% 30%, #1e1b4b 0%, #0f172a 50%, #020617 100%);
+}
+.wallpaper-sunset {
+    background: linear-gradient(135deg, #4c1d95 0%, #be185d 50%, #f59e0b 100%);
+}
+.wallpaper-emerald {
+    background: radial-gradient(circle at 80% 20%, #065f46 0%, #064e3b 40%, #022c22 100%);
+}
+
+/* Desktop Icons */
+#desktop-icons {
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    flex-wrap: wrap;
+    height: calc(100vh - 48px);
+    align-content: flex-start;
+    gap: 16px;
+}
+
+.desktop-icon {
+    width: 80px;
+    padding: 10px 5px;
+    border-radius: 8px;
+    text-align: center;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+
+.desktop-icon:hover {
+    background: rgba(255, 255, 255, 0.12);
+}
+
+.desktop-icon .icon-img {
+    font-size: 2.2rem;
+    margin-bottom: 6px;
+    filter: drop-shadow(0 4px 6px rgba(0,0,0,0.4));
+}
+
+.desktop-icon span {
+    font-size: 0.8rem;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.9);
+    display: block;
+}
+
+/* Windows */
+.os-window {
+    position: absolute;
+    background: var(--bg-glass);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid var(--border-glass);
+    border-radius: 10px;
+    box-shadow: var(--shadow-win);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    min-width: 300px;
+    min-height: 200px;
+    animation: winOpen 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes winOpen {
+    from { opacity: 0; transform: scale(0.95); }
+    to { opacity: 1; transform: scale(1); }
+}
+
+.os-window.maximized {
+    top: 0 !important;
+    left: 0 !important;
+    width: 100vw !important;
+    height: calc(100vh - 48px) !important;
+    border-radius: 0;
+}
+
+.os-window.minimized {
+    display: none;
+}
+
+.window-header {
+    height: 38px;
+    background: rgba(0, 0, 0, 0.25);
+    border-bottom: 1px solid var(--border-glass);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 12px;
+    cursor: grab;
+}
+
+.window-header:active {
+    cursor: grabbing;
+}
+
+.window-title {
+    font-size: 0.85rem;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.window-controls {
+    display: flex;
+    gap: 8px;
+}
+
+.win-btn {
+    width: 24px;
+    height: 24px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-main);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.8rem;
+}
+
+.win-btn:hover { background: rgba(255, 255, 255, 0.15); }
+.win-btn.close:hover { background: #ef4444; }
+
+.window-body {
+    flex: 1;
+    overflow: auto;
+    position: relative;
+    user-select: text;
+}
+
+.resize-handle {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 14px;
+    height: 14px;
+    cursor: nwse-resize;
+}
+
+/* Taskbar */
+#taskbar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 48px;
+    background: rgba(15, 20, 30, 0.85);
+    backdrop-filter: blur(20px);
+    border-top: 1px solid var(--border-glass);
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+    z-index: 9000;
+}
+
+#start-btn {
+    background: var(--bg-glass-light);
+    border: 1px solid var(--border-glass);
+    color: var(--text-main);
+    padding: 6px 14px;
+    border-radius: 6px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: background 0.15s;
+}
+
+#start-btn:hover { background: var(--accent); }
+.os-orb { color: #60a5fa; font-size: 1.1rem; }
+
+#taskbar-apps {
+    flex: 1;
+    display: flex;
+    gap: 6px;
+    margin: 0 16px;
+    overflow-x: auto;
+}
+
+.taskbar-item {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid transparent;
+    color: var(--text-main);
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 0.82rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 160px;
+    white-space: nowrap;
+}
+
+.taskbar-item.active {
+    background: rgba(59, 130, 246, 0.25);
+    border-color: rgba(59, 130, 246, 0.5);
+}
+
+#system-tray {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 0.85rem;
+}
+
+#tray-clock {
+    text-align: right;
+    font-size: 0.75rem;
+    line-height: 1.2;
+}
+#tray-clock span { display: block; }
+
+/* Start Menu */
+#start-menu {
+    position: fixed;
+    bottom: 56px;
+    left: 12px;
+    width: 300px;
+    background: var(--bg-glass);
+    backdrop-filter: blur(24px);
+    border: 1px solid var(--border-glass);
+    border-radius: 12px;
+    box-shadow: var(--shadow-win);
+    z-index: 9500;
+    overflow: hidden;
+    transition: opacity 0.15s, transform 0.15s;
+}
+
+#start-menu.hidden {
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(10px);
+}
+
+.start-header {
+    padding: 16px;
+    background: rgba(0,0,0,0.3);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border-bottom: 1px solid var(--border-glass);
+}
+
+.user-avatar {
+    width: 38px;
+    height: 38px;
+    background: var(--accent);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.2rem;
+}
+
+.user-info span {
+    display: block;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+}
+
+.start-apps {
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.start-app-btn {
+    background: transparent;
+    border: none;
+    color: var(--text-main);
+    padding: 10px 12px;
+    text-align: left;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.9rem;
+}
+
+.start-app-btn:hover { background: rgba(255, 255, 255, 0.1); }
+
+.start-footer {
+    padding: 10px 16px;
+    background: rgba(0,0,0,0.3);
+    border-top: 1px solid var(--border-glass);
+    text-align: right;
+}
+
+#btn-reboot {
+    background: rgba(239, 68, 68, 0.2);
+    border: 1px solid rgba(239, 68, 68, 0.4);
+    color: #fca5a5;
+    padding: 6px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.8rem;
+}
+#btn-reboot:hover { background: #ef4444; color: #fff; }
