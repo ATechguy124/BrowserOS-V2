@@ -18,44 +18,54 @@ const AtherApps = [
             });
         }
     },
-    {
+        {
         id: "terminal",
         name: "Terminal",
         icon: AtherConfig.appIcons.terminal,
-        width: 480,
-        height: 320,
+        width: 540,
+        height: 360,
         render: () => `
             <div style="font-family:monospace; font-size:13px; color:#22c55e; height:100%; display:flex; flex-direction:column;">
-                <div id="term-output" style="flex:1; overflow-y:auto; margin-bottom:8px;">
-                    AtherOS Kernel v1.0.0<br>Type 'help' for available commands.<br><br>
-                </div>
-                <div style="display:flex; gap:6px;">
-                    <span>${AtherConfig.userName.toLowerCase()}@atheros:~$</span>
-                    <input id="term-input" type="text" style="flex:1; background:transparent; border:none; color:white; font-family:monospace; outline:none;" autofocus>
+                <div id="term-output" style="flex:1; overflow-y:auto; margin-bottom:8px; white-space:pre-wrap; line-height:1.4;">AtherOS Kernel v1.1.0 — Type 'help' for commands.\n\n</div>
+                <div style="display:flex; gap:6px; align-items:center;">
+                    <span id="term-prompt" style="color:#38bdf8; white-space:nowrap;"></span>
+                    <input id="term-input" type="text" autocomplete="off" spellcheck="false" style="flex:1; background:transparent; border:none; color:white; font-family:monospace; outline:none;" autofocus>
                 </div>
             </div>
         `,
         onInit: (winEl) => {
+            const shell = new AtherShell();
             const input = winEl.querySelector("#term-input");
             const output = winEl.querySelector("#term-output");
+            const promptEl = winEl.querySelector("#term-prompt");
+
+            const escapeHTML = (str) => str
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;");
+
+            promptEl.textContent = shell.getPrompt();
+
+            // Clicking anywhere inside the terminal focuses the input
+            winEl.querySelector(".window-body").addEventListener("click", () => input.focus());
+
             input.addEventListener("keydown", (e) => {
                 if (e.key === "Enter") {
-                    const cmd = input.value.trim();
-                    output.innerHTML += `<div><span style="color:#38bdf8;">$ ${cmd}</span></div>`;
-                    
-                    if (cmd === "help") {
-                        output.innerHTML += `<div>Commands: help, clear, whoami, date, about</div>`;
-                    } else if (cmd === "clear") {
+                    const cmd = input.value;
+                    const currentPrompt = shell.getPrompt();
+
+                    output.innerHTML += `<div><span style="color:#38bdf8;">${escapeHTML(currentPrompt)}</span> <span style="color:white;">${escapeHTML(cmd)}</span></div>`;
+
+                    if (cmd.trim() === "clear") {
                         output.innerHTML = "";
-                    } else if (cmd === "whoami") {
-                        output.innerHTML += `<div>${AtherConfig.userName}</div>`;
-                    } else if (cmd === "date") {
-                        output.innerHTML += `<div>${new Date().toString()}</div>`;
-                    } else if (cmd === "about") {
-                        output.innerHTML += `<div>${AtherConfig.osName} - Modular Web OS</div>`;
-                    } else if (cmd !== "") {
-                        output.innerHTML += `<div>Command not found: ${cmd}</div>`;
+                    } else {
+                        const result = shell.execute(cmd);
+                        if (result) {
+                            output.innerHTML += `<div>${escapeHTML(result)}</div>`;
+                        }
                     }
+
+                    promptEl.textContent = shell.getPrompt();
                     input.value = "";
                     output.scrollTop = output.scrollHeight;
                 }
