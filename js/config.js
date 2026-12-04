@@ -10,7 +10,7 @@ const AtherConfig = {
     userAvatar: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%236366f1'/><circle cx='50' cy='38' r='18' fill='white'/><path d='M20,85 C20,65 80,65 80,85' fill='white'/></svg>",
 
     // 3. Default Wallpaper (Can be a CSS gradient or "url('assets/wallpaper.jpg')")
-    wallpaper: "assets/AtherOS-Wallpaper.svg",
+    wallpaper: "url('assets/AtherOS-Wallpaper.svg')",
 
     // 4. App Icons Registry
     // Swap any of these strings with paths like "assets/icons/notes.png"
