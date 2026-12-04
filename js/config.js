@@ -2,7 +2,7 @@ const AtherConfig = {
     // 1. OS Branding & Icon
     osName: "AtherOS",
     // Replace with "assets/icons/os-logo.png" to use your own file
-    osIcon: "assets/AtherOS.svg",
+    osIcon: "/assets/AtherOS.svg",
 
     // 2. User Profile & Avatar
     userName: "Admin",
