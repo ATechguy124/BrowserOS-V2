@@ -1,0 +1,347 @@
+:root {
+    --bg-wallpaper: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #311042 100%);
+    --glass-bg: rgba(20, 25, 40, 0.75);
+    --glass-border: rgba(255, 255, 255, 0.15);
+    --accent: #38bdf8;
+    --text-main: #f8fafc;
+    --text-muted: #94a3b8;
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+body, html {
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    color: var(--text-main);
+    background: var(--bg-wallpaper);
+    background-size: cover;
+    background-position: center;
+}
+
+.hidden {
+    display: none !important;
+}
+
+.glass {
+    background: var(--glass-bg);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--glass-border);
+}
+
+/* Boot & Login Screen */
+#boot-screen {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: rgba(10, 12, 20, 0.85);
+    backdrop-filter: blur(25px);
+    z-index: 9999;
+    position: absolute;
+}
+
+.boot-content {
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+}
+
+.boot-logo {
+    width: 80px;
+    height: 80px;
+    object-fit: contain;
+}
+
+.user-login-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 25px 40px;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--glass-border);
+    cursor: pointer;
+    transition: transform 0.2s, background 0.2s;
+}
+
+.user-login-card:hover {
+    background: rgba(255, 255, 255, 0.1);
+    transform: translateY(-2px);
+}
+
+.avatar-large {
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 2px solid var(--accent);
+}
+
+.avatar-small {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.btn-primary {
+    padding: 8px 20px;
+    border-radius: 8px;
+    border: none;
+    background: var(--accent);
+    color: #0f172a;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+/* Desktop & Icons */
+#desktop {
+    width: 100%;
+    height: 100%;
+    position: relative;
+}
+
+#desktop-icons {
+    padding: 20px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, 85px);
+    grid-auto-rows: 95px;
+    gap: 15px;
+    height: calc(100% - 48px);
+}
+
+.desktop-icon {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border-radius: 8px;
+    cursor: pointer;
+    padding: 6px;
+    text-align: center;
+    transition: background 0.15s;
+}
+
+.desktop-icon:hover {
+    background: rgba(255, 255, 255, 0.12);
+}
+
+.desktop-icon img {
+    width: 42px;
+    height: 42px;
+    object-fit: contain;
+}
+
+.desktop-icon span {
+    font-size: 12px;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.8);
+    word-break: break-word;
+}
+
+/* Windows */
+.window {
+    position: absolute;
+    min-width: 320px;
+    min-height: 220px;
+    border-radius: 12px;
+    box-shadow: 0 15px 35px rgba(0,0,0,0.5);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    resize: both;
+}
+
+.window-header {
+    height: 36px;
+    background: rgba(0, 0, 0, 0.3);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 12px;
+    cursor: grab;
+}
+
+.window-header:active {
+    cursor: grabbing;
+}
+
+.window-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.window-title img {
+    width: 16px;
+    height: 16px;
+}
+
+.window-controls {
+    display: flex;
+    gap: 8px;
+}
+
+.win-btn {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: none;
+    cursor: pointer;
+}
+
+.win-close { background: #ef4444; }
+.win-min { background: #eab308; }
+.win-max { background: #22c55e; }
+
+.window-body {
+    flex: 1;
+    padding: 15px;
+    overflow: auto;
+    user-select: text;
+}
+
+/* Taskbar */
+#taskbar {
+    position: absolute;
+    bottom: 0;
+    width: 100%;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+    gap: 10px;
+    z-index: 5000;
+}
+
+#start-btn {
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    padding: 6px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+}
+
+#start-btn:hover {
+    background: rgba(255,255,255,0.1);
+}
+
+#start-btn img {
+    width: 26px;
+    height: 26px;
+}
+
+#taskbar-apps {
+    display: flex;
+    gap: 6px;
+    flex: 1;
+}
+
+.taskbar-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border-radius: 6px;
+    background: rgba(255,255,255,0.08);
+    cursor: pointer;
+    font-size: 13px;
+    border-bottom: 2px solid transparent;
+}
+
+.taskbar-item.active {
+    background: rgba(255,255,255,0.18);
+    border-bottom-color: var(--accent);
+}
+
+.taskbar-item img {
+    width: 18px;
+    height: 18px;
+}
+
+#system-tray {
+    font-size: 13px;
+    padding: 0 10px;
+}
+
+/* Start Menu */
+#start-menu {
+    position: absolute;
+    bottom: 56px;
+    left: 12px;
+    width: 300px;
+    border-radius: 12px;
+    padding: 15px;
+    z-index: 5001;
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+}
+
+.start-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--glass-border);
+    font-weight: 600;
+}
+
+.start-apps {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+}
+
+.start-app-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    padding: 10px 5px;
+    border-radius: 8px;
+    cursor: pointer;
+    text-align: center;
+    font-size: 12px;
+}
+
+.start-app-item:hover {
+    background: rgba(255,255,255,0.1);
+}
+
+.start-app-item img {
+    width: 32px;
+    height: 32px;
+}
+
+.start-footer {
+    border-top: 1px solid var(--glass-border);
+    padding-top: 10px;
+    display: flex;
+    justify-content: flex-end;
+}
+
+#lock-btn {
+    background: rgba(255,255,255,0.1);
+    border: none;
+    color: white;
+    padding: 6px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+}
