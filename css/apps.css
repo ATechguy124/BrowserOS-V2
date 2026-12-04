@@ -1,0 +1,182 @@
+/* Terminal App */
+.app-terminal {
+    background: rgba(10, 12, 16, 0.92);
+    color: #10b981;
+    font-family: var(--font-mono);
+    font-size: 0.88rem;
+    padding: 12px;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+}
+
+.term-output {
+    flex: 1;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    line-height: 1.4;
+    margin-bottom: 8px;
+}
+
+.term-input-line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.term-prompt { color: #3b82f6; font-weight: bold; }
+
+.term-input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    color: #f8fafc;
+    font-family: var(--font-mono);
+    font-size: 0.88rem;
+    outline: none;
+}
+
+/* Notepad App */
+.app-notepad {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+.notepad-toolbar {
+    padding: 8px 12px;
+    background: rgba(0,0,0,0.2);
+    border-bottom: 1px solid var(--border-glass);
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+.notepad-toolbar input {
+    background: rgba(255,255,255,0.1);
+    border: 1px solid var(--border-glass);
+    color: #fff;
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 0.85rem;
+}
+
+.notepad-toolbar button {
+    background: var(--accent);
+    border: none;
+    color: #fff;
+    padding: 5px 12px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 0.82rem;
+}
+
+.notepad-area {
+    flex: 1;
+    background: rgba(15, 23, 42, 0.6);
+    color: #f8fafc;
+    border: none;
+    padding: 14px;
+    font-family: var(--font-mono);
+    font-size: 0.9rem;
+    resize: none;
+    outline: none;
+}
+
+/* File Explorer */
+.app-explorer {
+    padding: 16px;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+}
+
+.explorer-bar {
+    padding-bottom: 10px;
+    margin-bottom: 12px;
+    border-bottom: 1px solid var(--border-glass);
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    display: flex;
+    justify-content: space-between;
+}
+
+.file-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(95px, 1fr));
+    gap: 12px;
+}
+
+.file-item {
+    background: rgba(255,255,255,0.05);
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding: 12px 6px;
+    text-align: center;
+    cursor: pointer;
+}
+
+.file-item:hover {
+    background: rgba(255,255,255,0.12);
+    border-color: var(--border-glass);
+}
+
+.file-item .f-icon { font-size: 2rem; margin-bottom: 6px; }
+.file-item .f-name { font-size: 0.8rem; word-break: break-all; }
+
+/* Calculator */
+.app-calc {
+    padding: 12px;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.calc-display {
+    background: rgba(0,0,0,0.4);
+    border: 1px solid var(--border-glass);
+    border-radius: 6px;
+    padding: 14px;
+    text-align: right;
+    font-size: 1.6rem;
+    font-family: var(--font-mono);
+    overflow: hidden;
+}
+
+.calc-grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+}
+
+.calc-btn {
+    background: rgba(255,255,255,0.08);
+    border: 1px solid var(--border-glass);
+    color: #fff;
+    border-radius: 6px;
+    font-size: 1.1rem;
+    cursor: pointer;
+}
+.calc-btn:hover { background: rgba(255,255,255,0.18); }
+.calc-btn.op { background: rgba(59, 130, 246, 0.3); }
+.calc-btn.eq { background: var(--accent); }
+
+/* Settings */
+.app-settings { padding: 20px; }
+.app-settings h3 { margin-bottom: 14px; font-weight: 500; }
+.wallpaper-options { display: flex; gap: 12px; }
+.wp-card {
+    flex: 1;
+    height: 70px;
+    border-radius: 8px;
+    border: 2px solid var(--border-glass);
+    cursor: pointer;
+    display: flex;
+    align-items: flex-end;
+    padding: 8px;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+.wp-card:hover { border-color: var(--accent); }
