@@ -37,6 +37,35 @@ const AtherOS = {
         document.getElementById("start-user-name").textContent = name;
     },
 
+    getTaskbarHeight() {
+        return document.getElementById("taskbar").offsetHeight || 48;
+    },
+
+    getScaledDimensions(preferredW, preferredH, indexOffset = 0) {
+        const vw = window.innerWidth;
+        const vh = window.innerHeight - this.getTaskbarHeight();
+
+        if (vw <= 768) {
+            return {
+                width: vw - 16,
+                height: vh - 16,
+                left: 8,
+                top: 8
+            };
+        }
+
+        const width = Math.min(preferredW, Math.floor(vw * 0.88));
+        const height = Math.min(preferredH, Math.floor(vh * 0.85));
+
+        const maxLeft = Math.max(10, vw - width - 10);
+        const maxTop = Math.max(10, vh - height - 10);
+
+        const left = Math.min(80 + indexOffset * 28, maxLeft);
+        const top = Math.min(50 + indexOffset * 28, maxTop);
+
+        return { width, height, left, top };
+    },
+
     renderDesktopIcons() {
         const container = document.getElementById("desktop-icons");
         container.innerHTML = "";
@@ -45,6 +74,9 @@ const AtherOS = {
             el.className = "desktop-icon";
             el.innerHTML = `<img src="${app.icon}" alt="${app.name}"><span>${app.name}</span>`;
             el.addEventListener("dblclick", () => this.openApp(app.id));
+            el.addEventListener("click", () => {
+                if (window.innerWidth <= 768) this.openApp(app.id);
+            });
             container.appendChild(el);
         });
     },
@@ -75,12 +107,18 @@ const AtherOS = {
         const app = AtherApps.find(a => a.id === appId);
         if (!app) return;
 
+        const rect = this.getScaledDimensions(
+            app.width,
+            app.height,
+            Object.keys(this.openWindows).length
+        );
+
         const winEl = document.createElement("div");
         winEl.className = "window glass";
-        winEl.style.width = `${app.width}px`;
-        winEl.style.height = `${app.height}px`;
-        winEl.style.left = `${80 + Object.keys(this.openWindows).length * 30}px`;
-        winEl.style.top = `${60 + Object.keys(this.openWindows).length * 30}px`;
+        winEl.style.width = `${rect.width}px`;
+        winEl.style.height = `${rect.height}px`;
+        winEl.style.left = `${rect.left}px`;
+        winEl.style.top = `${rect.top}px`;
         winEl.style.zIndex = ++this.zIndexCounter;
 
         winEl.innerHTML = `
@@ -100,24 +138,25 @@ const AtherOS = {
 
         document.getElementById("windows-container").appendChild(winEl);
 
-        // Taskbar item
         const taskItem = document.createElement("div");
         taskItem.className = "taskbar-item active";
         taskItem.innerHTML = `<img src="${app.icon}" alt=""><span>${app.name}</span>`;
         taskItem.addEventListener("click", () => {
             if (winEl.classList.contains("hidden")) {
                 winEl.classList.remove("hidden");
-                this.focusWindow(appId);
-            } else {
-                this.focusWindow(appId);
             }
+            this.focusWindow(appId);
         });
         document.getElementById("taskbar-apps").appendChild(taskItem);
 
-        this.openWindows[appId] = { el: winEl, taskItem, isMaximized: false };
+        this.openWindows[appId] = {
+            el: winEl,
+            taskItem,
+            isMaximized: window.innerWidth <= 768
+        };
 
-        // Window Controls
         winEl.addEventListener("mousedown", () => this.focusWindow(appId));
+        winEl.addEventListener("touchstart", () => this.focusWindow(appId), { passive: true });
         winEl.querySelector(".win-close").addEventListener("click", () => this.closeApp(appId));
         winEl.querySelector(".win-min").addEventListener("click", () => {
             winEl.classList.add("hidden");
@@ -152,6 +191,8 @@ const AtherOS = {
     toggleMaximize(appId) {
         const win = this.openWindows[appId];
         if (!win) return;
+        const availHeight = window.innerHeight - this.getTaskbarHeight();
+
         if (!win.isMaximized) {
             win.prevRect = {
                 top: win.el.style.top,
@@ -161,51 +202,94 @@ const AtherOS = {
             };
             win.el.style.top = "0px";
             win.el.style.left = "0px";
-            win.el.style.width = "100%";
-            win.el.style.height = "calc(100% - 48px)";
+            win.el.style.width = `${window.innerWidth}px`;
+            win.el.style.height = `${availHeight}px`;
             win.isMaximized = true;
         } else {
-            Object.assign(win.el.style, win.prevRect);
+            if (win.prevRect) {
+                Object.assign(win.el.style, win.prevRect);
+            }
             win.isMaximized = false;
+            this.rescaleAllWindows();
         }
+    },
+
+    rescaleAllWindows() {
+        const vw = window.innerWidth;
+        const vh = window.innerHeight - this.getTaskbarHeight();
+
+        Object.values(this.openWindows).forEach(win => {
+            const el = win.el;
+            if (win.isMaximized || vw <= 768) {
+                el.style.left = vw <= 768 ? "8px" : "0px";
+                el.style.top = vw <= 768 ? "8px" : "0px";
+                el.style.width = vw <= 768 ? `${vw - 16}px` : `${vw}px`;
+                el.style.height = vw <= 768 ? `${vh - 16}px` : `${vh}px`;
+                return;
+            }
+
+            const curW = Math.min(el.offsetWidth, vw - 16);
+            const curH = Math.min(el.offsetHeight, vh - 16);
+            const curL = Math.max(0, Math.min(el.offsetLeft, vw - curW));
+            const curT = Math.max(0, Math.min(el.offsetTop, vh - curH));
+
+            el.style.width = `${curW}px`;
+            el.style.height = `${curH}px`;
+            el.style.left = `${curL}px`;
+            el.style.top = `${curT}px`;
+        });
     },
 
     makeDraggable(winEl, handle) {
         let offsetX = 0, offsetY = 0, isDragging = false;
 
-        handle.addEventListener("mousedown", (e) => {
-            if (e.target.classList.contains("win-btn")) return;
+        const startDrag = (clientX, clientY, target) => {
+            if (target.classList.contains("win-btn") || window.innerWidth <= 768) return;
             isDragging = true;
-            offsetX = e.clientX - winEl.offsetLeft;
-            offsetY = e.clientY - winEl.offsetTop;
-        });
+            offsetX = clientX - winEl.offsetLeft;
+            offsetY = clientY - winEl.offsetTop;
+        };
 
-        document.addEventListener("mousemove", (e) => {
+        const onDrag = (clientX, clientY) => {
             if (!isDragging) return;
-            winEl.style.left = `${e.clientX - offsetX}px`;
-            winEl.style.top = `${Math.max(0, e.clientY - offsetY)}px`;
-        });
+            const maxLeft = window.innerWidth - winEl.offsetWidth;
+            const maxTop = window.innerHeight - this.getTaskbarHeight() - winEl.offsetHeight;
 
-        document.addEventListener("mouseup", () => {
-            isDragging = false;
-        });
+            const nextLeft = Math.max(0, Math.min(clientX - offsetX, maxLeft));
+            const nextTop = Math.max(0, Math.min(clientY - offsetY, maxTop));
+
+            winEl.style.left = `${nextLeft}px`;
+            winEl.style.top = `${nextTop}px`;
+        };
+
+        handle.addEventListener("mousedown", (e) => startDrag(e.clientX, e.clientY, e.target));
+        document.addEventListener("mousemove", (e) => onDrag(e.clientX, e.clientY));
+        document.addEventListener("mouseup", () => { isDragging = false; });
+
+        handle.addEventListener("touchstart", (e) => {
+            const touch = e.touches[0];
+            startDrag(touch.clientX, touch.clientY, e.target);
+        }, { passive: true });
+        document.addEventListener("touchmove", (e) => {
+            if (!isDragging) return;
+            const touch = e.touches[0];
+            onDrag(touch.clientX, touch.clientY);
+        }, { passive: true });
+        document.addEventListener("touchend", () => { isDragging = false; });
     },
 
     setupEventListeners() {
-        // Login
         document.getElementById("login-btn").addEventListener("click", () => {
             document.getElementById("boot-screen").classList.add("hidden");
             document.getElementById("desktop").classList.remove("hidden");
         });
 
-        // Lock
         document.getElementById("lock-btn").addEventListener("click", () => {
             document.getElementById("start-menu").classList.add("hidden");
             document.getElementById("desktop").classList.add("hidden");
             document.getElementById("boot-screen").classList.remove("hidden");
         });
 
-        // Start Menu Toggle
         document.getElementById("start-btn").addEventListener("click", (e) => {
             e.stopPropagation();
             document.getElementById("start-menu").classList.toggle("hidden");
@@ -217,6 +301,8 @@ const AtherOS = {
                 startMenu.classList.add("hidden");
             }
         });
+
+        window.addEventListener("resize", () => this.rescaleAllWindows());
     },
 
     startClock() {
