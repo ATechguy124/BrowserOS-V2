@@ -1,53 +1,321 @@
 const AtherApps = [
     {
+        id: "files",
+        name: "Files",
+        icon: AtherConfig.appIcons.files,
+        width: 560,
+        height: 380,
+        render: () => `
+            <div style="display:flex; flex-direction:column; height:100%; gap:10px; font-size:13px;">
+                <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; padding-bottom:8px; border-bottom:1px solid var(--glass-border);">
+                    <button id="fm-up" class="btn-primary" style="padding:4px 10px;">↑ Up</button>
+                    <button id="fm-home" class="btn-primary" style="padding:4px 10px;">⌂ Home</button>
+                    <input id="fm-path" type="text" readonly style="flex:1; min-width:120px; padding:5px 8px; border-radius:6px; border:1px solid var(--glass-border); background:rgba(0,0,0,0.35); color:white; font-family:monospace;">
+                    <button id="fm-new-folder" style="padding:5px 10px; border-radius:6px; border:1px solid var(--glass-border); background:rgba(255,255,255,0.1); color:white; cursor:pointer;">+ Folder</button>
+                    <button id="fm-new-file" style="padding:5px 10px; border-radius:6px; border:1px solid var(--glass-border); background:rgba(255,255,255,0.1); color:white; cursor:pointer;">+ File</button>
+                </div>
+                <div id="fm-grid" style="flex:1; overflow-y:auto; display:grid; grid-template-columns:repeat(auto-fill, minmax(95px, 1fr)); grid-auto-rows:95px; gap:10px; align-content:start;"></div>
+                <div id="fm-status" style="font-size:12px; color:var(--text-muted); border-top:1px solid var(--glass-border); padding-top:6px;">
+                    Double-click to open • Right-click item to rename or delete
+                </div>
+            </div>
+        `,
+        onInit: (winEl) => {
+            let currentPath = AtherVFS.getHomePath();
+            const pathInput = winEl.querySelector("#fm-path");
+            const grid = winEl.querySelector("#fm-grid");
+            const status = winEl.querySelector("#fm-status");
+
+            const renderDir = () => {
+                const node = AtherVFS.getNode(currentPath);
+                if (!node || node.type !== "dir") {
+                    currentPath = "/";
+                }
+                const dirNode = AtherVFS.getNode(currentPath);
+                pathInput.value = currentPath;
+                grid.innerHTML = "";
+
+                const entries = Object.keys(dirNode.children).sort((a, b) => {
+                    const aDir = dirNode.children[a].type === "dir";
+                    const bDir = dirNode.children[b].type === "dir";
+                    if (aDir !== bDir) return aDir ? -1 : 1;
+                    return a.localeCompare(b);
+                });
+
+                if (entries.length === 0) {
+                    grid.innerHTML = `<div style="grid-column:1/-1; color:var(--text-muted); padding:20px; text-align:center;">This folder is empty</div>`;
+                    status.textContent = "0 items";
+                    return;
+                }
+
+                status.textContent = `${entries.length} item(s) in ${currentPath}`;
+
+                entries.forEach(name => {
+                    const item = dirNode.children[name];
+                    const itemPath = currentPath === "/" ? `/${name}` : `${currentPath}/${name}`;
+                    const card = document.createElement("div");
+                    card.style.cssText = "display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; padding:8px; border-radius:8px; cursor:pointer; text-align:center; background:rgba(255,255,255,0.04); transition:background 0.15s;";
+                    card.onmouseenter = () => card.style.background = "rgba(255,255,255,0.12)";
+                    card.onmouseleave = () => card.style.background = "rgba(255,255,255,0.04)";
+
+                    const iconEmoji = item.type === "dir" ? "📁" : "📄";
+                    card.innerHTML = `
+                        <div style="font-size:32px; line-height:1;">${iconEmoji}</div>
+                        <div style="font-size:12px; word-break:break-word; max-width:100%; overflow:hidden; text-overflow:ellipsis;">${name}</div>
+                    `;
+
+                    card.addEventListener("dblclick", () => {
+                        if (item.type === "dir") {
+                            currentPath = itemPath;
+                            renderDir();
+                        } else {
+                            localStorage.setItem("atheros_active_file", itemPath);
+                            AtherOS.openApp("notes");
+                            window.dispatchEvent(new CustomEvent("atheros:open-file", { detail: { path: itemPath } }));
+                        }
+                    });
+
+                    card.addEventListener("contextmenu", (e) => {
+                        e.preventDefault();
+                        const action = prompt(`Manage "${name}":\nType "rename" or "delete"`, "rename");
+                        if (!action) return;
+
+                        if (action.toLowerCase() === "delete") {
+                            delete dirNode.children[name];
+                            AtherVFS.save();
+                            renderDir();
+                        } else if (action.toLowerCase() === "rename") {
+                            const newName = prompt("Enter new name:", name);
+                            if (newName && newName !== name && !dirNode.children[newName]) {
+                                dirNode.children[newName] = dirNode.children[name];
+                                delete dirNode.children[name];
+                                AtherVFS.save();
+                                renderDir();
+                            }
+                        }
+                    });
+
+                    grid.appendChild(card);
+                });
+            };
+
+            winEl.querySelector("#fm-up").addEventListener("click", () => {
+                currentPath = AtherVFS.resolvePath(currentPath, "..");
+                renderDir();
+            });
+
+            winEl.querySelector("#fm-home").addEventListener("click", () => {
+                currentPath = AtherVFS.getHomePath();
+                renderDir();
+            });
+
+            winEl.querySelector("#fm-new-folder").addEventListener("click", () => {
+                const name = prompt("New folder name:");
+                if (!name) return;
+                const dirNode = AtherVFS.getNode(currentPath);
+                if (dirNode.children[name]) return alert("An item with that name already exists.");
+                dirNode.children[name] = { type: "dir", children: {} };
+                AtherVFS.save();
+                renderDir();
+            });
+
+            winEl.querySelector("#fm-new-file").addEventListener("click", () => {
+                const name = prompt("New file name (e.g. todo.txt):");
+                if (!name) return;
+                const dirNode = AtherVFS.getNode(currentPath);
+                if (dirNode.children[name]) return alert("An item with that name already exists.");
+                dirNode.children[name] = { type: "file", content: "" };
+                AtherVFS.save();
+                renderDir();
+            });
+
+            renderDir();
+        }
+    },
+    {
         id: "notes",
         name: "Notes",
         icon: AtherConfig.appIcons.notes,
-        width: 400,
-        height: 320,
-        render: () => {
-            const savedText = localStorage.getItem("atheros_notes") || "Welcome to AtherOS Notes! Your text saves automatically.";
-            return `
-                <textarea id="notes-area" style="width:100%; height:100%; background:transparent; border:none; color:white; resize:none; outline:none; font-size:14px; line-height:1.5;">${savedText}</textarea>
-            `;
-        },
+        width: 440,
+        height: 340,
+        render: () => `
+            <div style="display:flex; flex-direction:column; height:100%; gap:8px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--glass-border); padding-bottom:6px; font-size:12px;">
+                    <span id="notes-filepath" style="font-family:monospace; color:var(--accent);"></span>
+                    <button id="notes-save-as" class="btn-primary" style="padding:3px 10px; font-size:12px;">Save As...</button>
+                </div>
+                <textarea id="notes-area" style="flex:1; width:100%; background:transparent; border:none; color:white; resize:none; outline:none; font-size:14px; line-height:1.5;"></textarea>
+            </div>
+        `,
         onInit: (winEl) => {
             const area = winEl.querySelector("#notes-area");
+            const fileLabel = winEl.querySelector("#notes-filepath");
+            let activePath = localStorage.getItem("atheros_active_file") || `${AtherVFS.getHomePath()}/welcome.txt`;
+
+            const loadFile = (path) => {
+                const node = AtherVFS.getNode(path);
+                if (node && node.type === "file") {
+                    activePath = path;
+                    localStorage.setItem("atheros_active_file", path);
+                    fileLabel.textContent = path;
+                    area.value = node.content;
+                } else {
+                    fileLabel.textContent = "Scratchpad (unsaved)";
+                    area.value = localStorage.getItem("atheros_notes") || "";
+                }
+            };
+
             area.addEventListener("input", () => {
-                localStorage.setItem("atheros_notes", area.value);
+                const node = AtherVFS.getNode(activePath);
+                if (node && node.type === "file") {
+                    node.content = area.value;
+                    AtherVFS.save();
+                } else {
+                    localStorage.setItem("atheros_notes", area.value);
+                }
             });
+
+            winEl.querySelector("#notes-save-as").addEventListener("click", () => {
+                const target = prompt("Save file path (e.g. ~/documents/idea.txt):", activePath);
+                if (!target) return;
+                const resolved = AtherVFS.resolvePath(AtherVFS.getHomePath(), target);
+                const { parent, name } = AtherVFS.getParentAndName(resolved);
+                if (!parent || parent.type !== "dir") {
+                    return alert("Target directory does not exist.");
+                }
+                parent.children[name] = { type: "file", content: area.value };
+                AtherVFS.save();
+                loadFile(resolved);
+            });
+
+            window.addEventListener("atheros:open-file", (e) => {
+                if (e.detail && e.detail.path) loadFile(e.detail.path);
+            });
+
+            loadFile(activePath);
         }
     },
-        {
+    {
         id: "terminal",
         name: "Terminal",
         icon: AtherConfig.appIcons.terminal,
-        width: 540,
-        height: 360,
+        width: 560,
+        height: 380,
         render: () => `
-            <div style="font-family:monospace; font-size:13px; color:#22c55e; height:100%; display:flex; flex-direction:column;">
-                <div id="term-output" style="flex:1; overflow-y:auto; margin-bottom:8px; white-space:pre-wrap; line-height:1.4;">AtherOS Kernel v1.1.0 — Type 'help' for commands.\n\n</div>
-                <div style="display:flex; gap:6px; align-items:center;">
-                    <span id="term-prompt" style="color:#38bdf8; white-space:nowrap;"></span>
-                    <input id="term-input" type="text" autocomplete="off" spellcheck="false" style="flex:1; background:transparent; border:none; color:white; font-family:monospace; outline:none;" autofocus>
+            <div style="font-family:monospace; font-size:13px; color:#22c55e; height:100%; display:flex; flex-direction:column; position:relative;">
+                <!-- Standard Shell View -->
+                <div id="term-shell-view" style="height:100%; display:flex; flex-direction:column;">
+                    <div id="term-output" style="flex:1; overflow-y:auto; margin-bottom:8px; white-space:pre-wrap; line-height:1.4;">AtherOS Kernel v1.2.0 — Type 'help' for commands.\n\n</div>
+                    <div style="display:flex; gap:6px; align-items:center;">
+                        <span id="term-prompt" style="color:#38bdf8; white-space:nowrap;"></span>
+                        <input id="term-input" type="text" autocomplete="off" spellcheck="false" style="flex:1; min-width:0; background:transparent; border:none; color:white; font-family:monospace; outline:none;" autofocus>
+                    </div>
+                </div>
+
+                <!-- GNU Nano Editor View -->
+                <div id="term-nano-view" class="hidden" style="height:100%; display:flex; flex-direction:column; color:white;">
+                    <div style="background:white; color:#0f172a; padding:2px 8px; display:flex; justify-content:space-between; font-weight:bold;">
+                        <span>GNU nano 7.2</span>
+                        <span id="nano-filename">File: untitled.txt</span>
+                        <span id="nano-modified"></span>
+                    </div>
+                    <textarea id="nano-editor" spellcheck="false" style="flex:1; width:100%; background:transparent; border:none; color:#f8fafc; font-family:monospace; font-size:13px; line-height:1.45; resize:none; outline:none; padding:8px 2px;"></textarea>
+                    <div id="nano-status" style="text-align:center; background:rgba(255,255,255,0.12); color:#facc15; font-size:12px; min-height:18px; padding:1px 6px;"></div>
+                    <div style="display:flex; gap:14px; flex-wrap:wrap; padding-top:4px; font-size:12px;">
+                        <span id="nano-btn-save" style="cursor:pointer;"><b style="background:white; color:#0f172a; padding:0 4px;">^O</b> Write Out</span>
+                        <span id="nano-btn-exit" style="cursor:pointer;"><b style="background:white; color:#0f172a; padding:0 4px;">^X</b> Exit</span>
+                    </div>
                 </div>
             </div>
         `,
         onInit: (winEl) => {
             const shell = new AtherShell();
+            const shellView = winEl.querySelector("#term-shell-view");
             const input = winEl.querySelector("#term-input");
             const output = winEl.querySelector("#term-output");
             const promptEl = winEl.querySelector("#term-prompt");
+
+            const nanoView = winEl.querySelector("#term-nano-view");
+            const nanoFilename = winEl.querySelector("#nano-filename");
+            const nanoModified = winEl.querySelector("#nano-modified");
+            const nanoEditor = winEl.querySelector("#nano-editor");
+            const nanoStatus = winEl.querySelector("#nano-status");
+
+            let nanoState = null;
 
             const escapeHTML = (str) => str
                 .replace(/&/g, "&amp;")
                 .replace(/</g, "&lt;")
                 .replace(/>/g, "&gt;");
 
-            promptEl.textContent = shell.getPrompt();
+            const openNano = (data) => {
+                nanoState = { ...data, dirty: false };
+                nanoFilename.textContent = `File: ${data.fileName}${data.isNew ? " (New File)" : ""}`;
+                nanoModified.textContent = "";
+                nanoStatus.textContent = data.isNew ? "[ New File ]" : `[ Read ${data.content.split("\n").length} lines ]`;
+                nanoEditor.value = data.content;
 
-            // Clicking anywhere inside the terminal focuses the input
-            winEl.querySelector(".window-body").addEventListener("click", () => input.focus());
+                shellView.classList.add("hidden");
+                nanoView.classList.remove("hidden");
+                nanoEditor.focus();
+            };
+
+            const saveNano = () => {
+                if (!nanoState) return;
+                const { parent, name } = AtherVFS.getParentAndName(nanoState.path);
+                if (!parent || parent.type !== "dir") {
+                    nanoStatus.textContent = "[ Error writing file: Invalid directory ]";
+                    return false;
+                }
+                parent.children[name] = { type: "file", content: nanoEditor.value };
+                AtherVFS.save();
+                nanoState.dirty = false;
+                nanoState.isNew = false;
+                nanoFilename.textContent = `File: ${name}`;
+                nanoModified.textContent = "";
+                const lineCount = nanoEditor.value.split("\n").length;
+                nanoStatus.textContent = `[ Wrote ${lineCount} line${lineCount === 1 ? "" : "s"} ]`;
+                return true;
+            };
+
+            const closeNano = () => {
+                if (nanoState && nanoState.dirty) {
+                    const saveFirst = confirm(`Save modified buffer "${nanoState.fileName}" before exiting?`);
+                    if (saveFirst && !saveNano()) return;
+                }
+                nanoState = null;
+                nanoView.classList.add("hidden");
+                shellView.classList.remove("hidden");
+                promptEl.textContent = shell.getPrompt();
+                input.focus();
+            };
+
+            nanoEditor.addEventListener("input", () => {
+                if (nanoState && !nanoState.dirty) {
+                    nanoState.dirty = true;
+                    nanoModified.textContent = "Modified";
+                    nanoStatus.textContent = "";
+                }
+            });
+
+            nanoEditor.addEventListener("keydown", (e) => {
+                if (e.ctrlKey && e.key.toLowerCase() === "o") {
+                    e.preventDefault();
+                    saveNano();
+                } else if (e.ctrlKey && e.key.toLowerCase() === "x") {
+                    e.preventDefault();
+                    closeNano();
+                }
+            });
+
+            winEl.querySelector("#nano-btn-save").addEventListener("click", saveNano);
+            winEl.querySelector("#nano-btn-exit").addEventListener("click", closeNano);
+
+            promptEl.textContent = shell.getPrompt();
+            winEl.querySelector(".window-body").addEventListener("click", () => {
+                if (!nanoView.classList.contains("hidden")) nanoEditor.focus();
+                else input.focus();
+            });
 
             input.addEventListener("keydown", (e) => {
                 if (e.key === "Enter") {
@@ -60,7 +328,11 @@ const AtherApps = [
                         output.innerHTML = "";
                     } else {
                         const result = shell.execute(cmd);
-                        if (result) {
+                        if (result && typeof result === "object" && result.action === "nano") {
+                            input.value = "";
+                            openNano(result);
+                            return;
+                        } else if (result) {
                             output.innerHTML += `<div>${escapeHTML(result)}</div>`;
                         }
                     }
@@ -117,18 +389,20 @@ const AtherApps = [
                 
                 <div>
                     <label><b>Change OS Icon:</b></label><br>
-                    <input type="file" id="upload-os-icon" accept="image/*" style="margin-top:5px;">
+                    <input type="file" id="upload-os-icon" accept="image/*" style="margin-top:5px; max-width:100%;">
                 </div>
 
                 <div>
                     <label><b>Change User Avatar:</b></label><br>
-                    <input type="file" id="upload-user-icon" accept="image/*" style="margin-top:5px;">
+                    <input type="file" id="upload-user-icon" accept="image/*" style="margin-top:5px; max-width:100%;">
                 </div>
 
                 <div>
                     <label><b>Change Username:</b></label><br>
-                    <input type="text" id="change-username" value="${AtherConfig.userName}" style="margin-top:5px; padding:5px; border-radius:4px; border:none;">
-                    <button id="save-username" class="btn-primary" style="padding:5px 10px;">Apply</button>
+                    <div style="display:flex; gap:8px; margin-top:5px; flex-wrap:wrap;">
+                        <input type="text" id="change-username" value="${AtherConfig.userName}" style="padding:5px 8px; border-radius:4px; border:none; flex:1; min-width:120px;">
+                        <button id="save-username" class="btn-primary" style="padding:5px 12px;">Apply</button>
+                    </div>
                 </div>
             </div>
         `,
