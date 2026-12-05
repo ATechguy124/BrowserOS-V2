@@ -3,7 +3,6 @@ class AtherShell {
         this.cwd = AtherVFS.getHomePath();
     }
 
-    // Parses arguments while preserving text inside quotes
     parseArgs(input) {
         const regex = /[^\s"']+|"([^"]*)"|'([^']*)'/g;
         const args = [];
@@ -43,6 +42,7 @@ class AtherShell {
                 "  ls [path]        - List directory contents",
                 "  cd [path]        - Change directory",
                 "  cat <file>       - Display file contents",
+                "  nano <file>      - Edit or create a file in terminal",
                 "  touch <file>     - Create an empty file",
                 "  mkdir <dir>      - Create a directory",
                 "  cp <src> <dest>  - Copy a file or directory",
@@ -97,12 +97,35 @@ class AtherShell {
             return node.content;
         },
 
+        nano(args) {
+            const target = args[0] || "untitled.txt";
+            const resolved = AtherVFS.resolvePath(this.cwd, target);
+            const node = AtherVFS.getNode(resolved);
+
+            if (node && node.type === "dir") {
+                return `nano: ${target}: Is a directory`;
+            }
+
+            const { parent, name } = AtherVFS.getParentAndName(resolved);
+            if (!parent || parent.type !== "dir") {
+                return `nano: cannot open '${target}': No such directory`;
+            }
+
+            return {
+                action: "nano",
+                path: resolved,
+                fileName: name,
+                content: node ? node.content : "",
+                isNew: !node
+            };
+        },
+
         touch(args) {
             if (!args[0]) return "touch: missing file operand";
             const resolved = AtherVFS.resolvePath(this.cwd, args[0]);
             const existing = AtherVFS.getNode(resolved);
 
-            if (existing) return ""; // File already exists
+            if (existing) return "";
 
             const { parent, name } = AtherVFS.getParentAndName(resolved);
             if (!parent || parent.type !== "dir") {
