@@ -131,6 +131,230 @@ const AtherApps = [
         }
     },
     {
+        id: "users",
+        name: "Users & Groups",
+        icon: AtherConfig.appIcons.users,
+        width: 600,
+        height: 430,
+        render: () => `
+            <div style="display:flex; flex-direction:column; height:100%; gap:12px; font-size:13px;">
+                <!-- Top Tabs -->
+                <div style="display:flex; gap:8px; border-bottom:1px solid var(--glass-border); padding-bottom:8px; align-items:center;">
+                    <button id="ug-tab-users" class="btn-primary" style="padding:5px 14px;">Users</button>
+                    <button id="ug-tab-groups" style="padding:5px 14px; border-radius:8px; border:1px solid var(--glass-border); background:rgba(255,255,255,0.08); color:white; cursor:pointer;">Groups</button>
+                    <span style="margin-left:auto; font-size:11px; color:var(--text-muted); font-family:monospace;">/etc/passwd • /etc/group</span>
+                </div>
+
+                <!-- USERS VIEW -->
+                <div id="ug-view-users" style="flex:1; display:flex; flex-direction:column; gap:10px; overflow:hidden;">
+                    <div style="display:flex; gap:6px; flex-wrap:wrap; background:rgba(255,255,255,0.04); padding:8px; border-radius:8px;">
+                        <input id="ug-new-username" type="text" placeholder="username (e.g. alex)" style="flex:1; min-width:110px; padding:5px 8px; border-radius:6px; border:1px solid var(--glass-border); background:rgba(0,0,0,0.35); color:white;">
+                        <input id="ug-new-fullname" type="text" placeholder="Full Name" style="flex:1; min-width:110px; padding:5px 8px; border-radius:6px; border:1px solid var(--glass-border); background:rgba(0,0,0,0.35); color:white;">
+                        <label style="display:flex; align-items:center; gap:5px; font-size:12px; cursor:pointer;">
+                            <input id="ug-new-sudo" type="checkbox"> sudo admin
+                        </label>
+                        <button id="ug-add-user-btn" class="btn-primary" style="padding:5px 12px;">+ Add User</button>
+                    </div>
+                    <div id="ug-users-list" style="flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:6px;"></div>
+                </div>
+
+                <!-- GROUPS VIEW -->
+                <div id="ug-view-groups" class="hidden" style="flex:1; display:flex; flex-direction:column; gap:10px; overflow:hidden;">
+                    <div style="display:flex; gap:6px; flex-wrap:wrap; background:rgba(255,255,255,0.04); padding:8px; border-radius:8px;">
+                        <input id="ug-new-groupname" type="text" placeholder="group name (e.g. developers)" style="flex:1; min-width:140px; padding:5px 8px; border-radius:6px; border:1px solid var(--glass-border); background:rgba(0,0,0,0.35); color:white;">
+                        <button id="ug-add-group-btn" class="btn-primary" style="padding:5px 12px;">+ Add Group</button>
+                    </div>
+                    <div id="ug-groups-list" style="flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:8px;"></div>
+                </div>
+            </div>
+        `,
+        onInit: (winEl) => {
+            const tabUsers = winEl.querySelector("#ug-tab-users");
+            const tabGroups = winEl.querySelector("#ug-tab-groups");
+            const viewUsers = winEl.querySelector("#ug-view-users");
+            const viewGroups = winEl.querySelector("#ug-view-groups");
+            const usersList = winEl.querySelector("#ug-users-list");
+            const groupsList = winEl.querySelector("#ug-groups-list");
+
+            const switchTab = (tab) => {
+                if (tab === "users") {
+                    tabUsers.className = "btn-primary";
+                    tabUsers.style.cssText = "padding:5px 14px;";
+                    tabGroups.className = "";
+                    tabGroups.style.cssText = "padding:5px 14px; border-radius:8px; border:1px solid var(--glass-border); background:rgba(255,255,255,0.08); color:white; cursor:pointer;";
+                    viewUsers.classList.remove("hidden");
+                    viewGroups.classList.add("hidden");
+                } else {
+                    tabGroups.className = "btn-primary";
+                    tabGroups.style.cssText = "padding:5px 14px;";
+                    tabUsers.className = "";
+                    tabUsers.style.cssText = "padding:5px 14px; border-radius:8px; border:1px solid var(--glass-border); background:rgba(255,255,255,0.08); color:white; cursor:pointer;";
+                    viewGroups.classList.remove("hidden");
+                    viewUsers.classList.add("hidden");
+                }
+            };
+
+            tabUsers.addEventListener("click", () => switchTab("users"));
+            tabGroups.addEventListener("click", () => switchTab("groups"));
+
+            const renderAll = () => {
+                const users = AtherVFS.getUsers();
+                const groups = AtherVFS.getGroups();
+
+                // Render Users
+                usersList.innerHTML = "";
+                users.forEach(u => {
+                    const userGroups = groups
+                        .filter(g => g.name === u.username || g.members.includes(u.username))
+                        .map(g => g.name);
+                    const isSudo = userGroups.includes("sudo") || u.username === "root";
+
+                    const row = document.createElement("div");
+                    row.style.cssText = "display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px; border-radius:8px; background:rgba(255,255,255,0.05); border:1px solid var(--glass-border); flex-wrap:wrap;";
+                    row.innerHTML = `
+                        <div style="display:flex; flex-direction:column; gap:3px;">
+                            <div style="display:flex; align-items:center; gap:8px;">
+                                <b>${u.fullName}</b>
+                                <span style="font-family:monospace; color:var(--accent); font-size:12px;">@${u.username}</span>
+                                <span style="font-size:11px; padding:1px 6px; border-radius:4px; background:${isSudo ? "rgba(56,189,248,0.2)" : "rgba(255,255,255,0.1)"}; color:${isSudo ? "#38bdf8" : "#cbd5e1"};">
+                                    ${u.username === "root" ? "root (UID 0)" : isSudo ? "Admin (sudo)" : `Standard (UID ${u.uid})`}
+                                </span>
+                            </div>
+                            <div style="font-size:11px; color:var(--text-muted); font-family:monospace;">
+                                Home: ${u.home} • Groups: ${userGroups.join(", ") || "none"}
+                            </div>
+                        </div>
+                        <div style="display:flex; gap:6px; align-items:center;">
+                            ${u.username !== "root" ? `
+                                <button data-act="toggle-sudo" style="padding:4px 8px; border-radius:6px; border:1px solid var(--glass-border); background:rgba(255,255,255,0.08); color:white; cursor:pointer; font-size:11px;">
+                                    ${isSudo ? "Revoke Sudo" : "Make Admin"}
+                                </button>
+                                <button data-act="switch" style="padding:4px 8px; border-radius:6px; border:1px solid var(--glass-border); background:rgba(56,189,248,0.18); color:#38bdf8; cursor:pointer; font-size:11px;">
+                                    Switch User
+                                </button>
+                                <button data-act="delete" style="padding:4px 8px; border-radius:6px; border:none; background:rgba(239,68,68,0.25); color:#fca5a5; cursor:pointer; font-size:11px;">
+                                    Delete
+                                </button>
+                            ` : `<span style="font-size:11px; color:var(--text-muted);">System Account</span>`}
+                        </div>
+                    `;
+
+                    if (u.username !== "root") {
+                        row.querySelector('[data-act="toggle-sudo"]').addEventListener("click", () => {
+                            AtherVFS.toggleGroupMember("sudo", u.username);
+                            renderAll();
+                        });
+
+                        row.querySelector('[data-act="switch"]').addEventListener("click", () => {
+                            AtherOS.updateUserName(u.fullName || u.username);
+                            alert(`Switched active desktop user to ${u.fullName} (${u.username}).`);
+                        });
+
+                        row.querySelector('[data-act="delete"]').addEventListener("click", () => {
+                            const delHome = confirm(`Delete user "${u.username}"?\nClick OK to confirm.`);
+                            if (!delHome) return;
+                            const removeDir = confirm(`Also remove home directory ${u.home}?`);
+                            const res = AtherVFS.deleteUser(u.username, removeDir);
+                            if (!res.ok) alert(res.error);
+                            renderAll();
+                        });
+                    }
+
+                    usersList.appendChild(row);
+                });
+
+                // Render Groups
+                groupsList.innerHTML = "";
+                groups.forEach(g => {
+                    const card = document.createElement("div");
+                    card.style.cssText = "display:flex; flex-direction:column; gap:8px; padding:10px; border-radius:8px; background:rgba(255,255,255,0.05); border:1px solid var(--glass-border);";
+
+                    const memberBadges = users.map(u => {
+                        const isMember = g.members.includes(u.username) || g.name === u.username;
+                        const locked = g.name === u.username;
+                        return `
+                            <button data-user="${u.username}" ${locked ? "disabled" : ""} style="padding:2px 8px; border-radius:12px; font-size:11px; cursor:${locked ? "default" : "pointer"}; border:1px solid ${isMember ? "var(--accent)" : "var(--glass-border)"}; background:${isMember ? "rgba(56,189,248,0.22)" : "transparent"}; color:${isMember ? "white" : "var(--text-muted)"};">
+                                ${isMember ? "✓ " : "+ "}${u.username}
+                            </button>
+                        `;
+                    }).join("");
+
+                    card.innerHTML = `
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <div>
+                                <b style="font-family:monospace; font-size:14px;">${g.name}</b>
+                                <span style="font-size:11px; color:var(--text-muted); margin-left:8px;">GID: ${g.gid}</span>
+                            </div>
+                            <div style="display:flex; gap:6px;">
+                                ${g.name !== "root" && g.name !== "sudo" ? `
+                                    <button data-act="rename-grp" style="padding:3px 8px; border-radius:6px; border:1px solid var(--glass-border); background:rgba(255,255,255,0.08); color:white; cursor:pointer; font-size:11px;">Rename</button>
+                                    <button data-act="del-grp" style="padding:3px 8px; border-radius:6px; border:none; background:rgba(239,68,68,0.25); color:#fca5a5; cursor:pointer; font-size:11px;">Delete</button>
+                                ` : `<span style="font-size:11px; color:var(--text-muted);">System Group</span>`}
+                            </div>
+                        </div>
+                        <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                            <span style="font-size:11px; color:var(--text-muted);">Members:</span>
+                            ${memberBadges}
+                        </div>
+                    `;
+
+                    card.querySelectorAll("button[data-user]").forEach(btn => {
+                        btn.addEventListener("click", () => {
+                            AtherVFS.toggleGroupMember(g.name, btn.dataset.user);
+                            renderAll();
+                        });
+                    });
+
+                    const renameBtn = card.querySelector('[data-act="rename-grp"]');
+                    if (renameBtn) {
+                        renameBtn.addEventListener("click", () => {
+                            const next = prompt(`Rename group "${g.name}" to:`, g.name);
+                            if (!next || next === g.name) return;
+                            const res = AtherVFS.renameGroup(g.name, next);
+                            if (!res.ok) alert(res.error);
+                            renderAll();
+                        });
+                    }
+
+                    const delBtn = card.querySelector('[data-act="del-grp"]');
+                    if (delBtn) {
+                        delBtn.addEventListener("click", () => {
+                            if (!confirm(`Delete group "${g.name}"?`)) return;
+                            const res = AtherVFS.deleteGroup(g.name);
+                            if (!res.ok) alert(res.error);
+                            renderAll();
+                        });
+                    }
+
+                    groupsList.appendChild(card);
+                });
+            };
+
+            winEl.querySelector("#ug-add-user-btn").addEventListener("click", () => {
+                const uInput = winEl.querySelector("#ug-new-username");
+                const fInput = winEl.querySelector("#ug-new-fullname");
+                const sInput = winEl.querySelector("#ug-new-sudo");
+                const res = AtherVFS.createUser(uInput.value, fInput.value, sInput.checked);
+                if (!res.ok) return alert(res.error);
+                uInput.value = "";
+                fInput.value = "";
+                sInput.checked = false;
+                renderAll();
+            });
+
+            winEl.querySelector("#ug-add-group-btn").addEventListener("click", () => {
+                const gInput = winEl.querySelector("#ug-new-groupname");
+                const res = AtherVFS.createGroup(gInput.value);
+                if (!res.ok) return alert(res.error);
+                gInput.value = "";
+                renderAll();
+            });
+
+            window.addEventListener("atheros:vfs-updated", renderAll);
+            renderAll();
+        }
+    },
+    {
         id: "notes",
         name: "Notes",
         icon: AtherConfig.appIcons.notes,
@@ -314,7 +538,6 @@ const AtherApps = [
             });
 
             input.addEventListener("keydown", (e) => {
-                // Up / Down Arrow History Navigation
                 if (e.key === "ArrowUp") {
                     e.preventDefault();
                     if (historyIndex > 0) {
@@ -335,7 +558,6 @@ const AtherApps = [
                     return;
                 }
 
-                // Linux Terminal Readline Keyboard Shortcuts
                 if (e.ctrlKey) {
                     const k = e.key.toLowerCase();
                     const pos = input.selectionStart;
