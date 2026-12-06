@@ -583,24 +583,76 @@ class AtherShell {
         whoami() { return this.currentUser; },
         who() { return `${this.currentUser}  tty1         ${new Date().toISOString().slice(0, 16).replace("T", " ")}`; },
         w() { return `${this.commands.uptime.call(this)}\nUSER     TTY      LOGIN@   IDLE   WHAT\n${this.currentUser.padEnd(8)} tty1     00:00    0.00s  bash`; },
-        id() { return `uid=1000(${this.currentUser}) gid=1000(${this.currentUser}) groups=1000(${this.currentUser}),27(sudo)`; },
+        id(args) {
+            const target = args[0] || this.currentUser;
+            const user = AtherVFS.getUsers().find(u => u.username === target);
+            if (!user) return `id: '${target}': no such user`;
+            const groups = AtherVFS.getGroups().filter(g => g.name === target || g.members.includes(target));
+            const grpStr = groups.map(g => `${g.gid}(${g.name})`).join(",");
+            return `uid=${user.uid}(${user.username}) gid=${user.gid}(${user.username}) groups=${grpStr}`;
+        },
         finger(args) {
-            const u = args[0] || this.currentUser;
-            return `Login: ${u}\t\tName: ${AtherConfig.userName}\nDirectory: /home/${u}\tShell: /bin/bash`;
+            const target = args[0] || this.currentUser;
+            const user = AtherVFS.getUsers().find(u => u.username === target);
+            if (!user) return `finger: ${target}: no such user.`;
+            return `Login: ${user.username}\t\tName: ${user.fullName}\nDirectory: ${user.home}\tShell: ${user.shell}`;
         },
         last() { return `${this.currentUser}   tty1                          ${new Date().toDateString()}   still logged in`; },
         su(args) {
-            this.currentUser = args[0] || "root";
+            const target = args[0] || "root";
+            if (!AtherVFS.getUsers().some(u => u.username === target)) return `su: user ${target} does not exist`;
+            this.currentUser = target;
             return "";
         },
-        useradd(args) { return args[0] ? `User '${args[0]}' created.` : "useradd: missing username"; },
+        useradd(args) {
+            const username = args.find(a => !a.startsWith("-"));
+            if (!username) return "useradd: missing username";
+            const res = AtherVFS.createUser(username);
+            return res.ok ? "" : `useradd: ${res.error}`;
+        },
         adduser(args) { return this.commands.useradd.call(this, args); },
-        userdel(args) { return args[0] ? `User '${args[0]}' deleted.` : "userdel: missing username"; },
-        usermod(args) { return `User modified (${args.join(" ")}).`; },
+        userdel(args) {
+            const removeHome = args.includes("-r");
+            const username = args.find(a => !a.startsWith("-"));
+            if (!username) return "userdel: missing username";
+            const res = AtherVFS.deleteUser(username, removeHome);
+            return res.ok ? "" : `userdel: ${res.error}`;
+        },
+        usermod(args) {
+            const gIdx = args.indexOf("-aG");
+            if (gIdx !== -1 && args[gIdx + 1] && args[gIdx + 2]) {
+                const grp = args[gIdx + 1];
+                const usr = args[gIdx + 2];
+                const groups = AtherVFS.getGroups();
+                const targetGrp = groups.find(g => g.name === grp);
+                if (!targetGrp) return `usermod: group '${grp}' does not exist`;
+                if (!targetGrp.members.includes(usr)) {
+                    targetGrp.members.push(usr);
+                    AtherVFS.saveGroups(groups);
+                }
+                return "";
+            }
+            return "usermod: usage: usermod -aG <group> <username>";
+        },
         passwd() { return "passwd: password updated successfully"; },
-        groupadd(args) { return args[0] ? `Group '${args[0]}' added.` : "groupadd: missing group name"; },
-        groupdel(args) { return args[0] ? `Group '${args[0]}' deleted.` : "groupdel: missing group name"; },
-        groupmod(args) { return `Group modified (${args.join(" ")}).`; },
+        groupadd(args) {
+            if (!args[0]) return "groupadd: missing group name";
+            const res = AtherVFS.createGroup(args[0]);
+            return res.ok ? "" : `groupadd: ${res.error}`;
+        },
+        groupdel(args) {
+            if (!args[0]) return "groupdel: missing group name";
+            const res = AtherVFS.deleteGroup(args[0]);
+            return res.ok ? "" : `groupdel: ${res.error}`;
+        },
+        groupmod(args) {
+            const nIdx = args.indexOf("-n");
+            if (nIdx !== -1 && args[nIdx + 1] && args[nIdx + 2]) {
+                const res = AtherVFS.renameGroup(args[nIdx + 2], args[nIdx + 1]);
+                return res.ok ? "" : `groupmod: ${res.error}`;
+            }
+            return "groupmod: usage: groupmod -n <new_name> <old_name>";
+        },
 
         // --- Processes & Jobs ---
         ps() {
