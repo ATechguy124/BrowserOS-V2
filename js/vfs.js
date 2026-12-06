@@ -1,5 +1,5 @@
 const AtherVFS = {
-    storageKey: "atheros_vfs_v1",
+    storageKey: "atheros_vfs_v2",
     tree: null,
 
     init() {
@@ -15,28 +15,49 @@ const AtherVFS = {
         const user = AtherConfig.userName.toLowerCase();
         this.tree = {
             type: "dir",
+            mode: "755",
+            owner: "root",
+            group: "root",
             children: {
                 home: {
                     type: "dir",
+                    mode: "755",
+                    owner: "root",
+                    group: "root",
                     children: {
                         [user]: {
                             type: "dir",
+                            mode: "755",
+                            owner: user,
+                            group: user,
                             children: {
                                 "welcome.txt": {
                                     type: "file",
-                                    content: `Welcome to ${AtherConfig.osName}!\nType 'help' in the terminal to explore commands.`
+                                    mode: "644",
+                                    owner: user,
+                                    group: user,
+                                    content: `Welcome to ${AtherConfig.osName}!\nType 'help' or 'man <command>' in the terminal to explore commands.`
                                 },
                                 documents: {
                                     type: "dir",
+                                    mode: "755",
+                                    owner: user,
+                                    group: user,
                                     children: {
                                         "notes.md": {
                                             type: "file",
-                                            content: "# Project Ideas\n- Build a web OS\n- Host on GitHub Pages"
+                                            mode: "644",
+                                            owner: user,
+                                            group: user,
+                                            content: "# Project Ideas\n- Build a web OS\n- Host on GitHub Pages\n- Master Linux CLI"
                                         }
                                     }
                                 },
                                 projects: {
                                     type: "dir",
+                                    mode: "755",
+                                    owner: user,
+                                    group: user,
                                     children: {}
                                 }
                             }
@@ -45,12 +66,68 @@ const AtherVFS = {
                 },
                 etc: {
                     type: "dir",
+                    mode: "755",
+                    owner: "root",
+                    group: "root",
                     children: {
                         "os-release": {
                             type: "file",
-                            content: `NAME="${AtherConfig.osName}"\nVERSION="1.1.0"\nKERNEL="AtherJS"`
+                            mode: "644",
+                            owner: "root",
+                            group: "root",
+                            content: `NAME="${AtherConfig.osName}"\nVERSION="2.0.0"\nKERNEL="AtherJS 6.8.0-atheros"`
+                        },
+                        passwd: {
+                            type: "file",
+                            mode: "644",
+                            owner: "root",
+                            group: "root",
+                            content: `root:x:0:0:root:/root:/bin/bash\n${user}:x:1000:1000:${AtherConfig.userName}:/home/${user}:/bin/bash`
+                        },
+                        group: {
+                            type: "file",
+                            mode: "644",
+                            owner: "root",
+                            group: "root",
+                            content: `root:x:0:\nsudo:x:27:${user}\n${user}:x:1000:`
                         }
                     }
+                },
+                proc: {
+                    type: "dir",
+                    mode: "555",
+                    owner: "root",
+                    group: "root",
+                    children: {
+                        cpuinfo: {
+                            type: "file",
+                            mode: "444",
+                            owner: "root",
+                            group: "root",
+                            content: "processor\t: 0\nvendor_id\t: AtherSilicon\nmodel name\t: AtherCore Virtual CPU @ 3.60GHz\ncpu cores\t: 4"
+                        },
+                        meminfo: {
+                            type: "file",
+                            mode: "444",
+                            owner: "root",
+                            group: "root",
+                            content: "MemTotal:       16384000 kB\nMemFree:        11240000 kB\nMemAvailable:   13450000 kB\nBuffers:          420000 kB"
+                        },
+                        mounts: {
+                            type: "file",
+                            mode: "444",
+                            owner: "root",
+                            group: "root",
+                            content: "/dev/sda1 / atherosfs rw,relatime 0 0\nproc /proc proc rw,nosuid,nodev,noexec 0 0"
+                        }
+                    }
+                },
+                tmp: {
+                    type: "dir",
+                    mode: "777",
+                    owner: "root",
+                    group: "root",
+                    children: {}
                 }
             }
         };
@@ -65,7 +142,6 @@ const AtherVFS = {
         return `/home/${AtherConfig.userName.toLowerCase()}`;
     },
 
-    // Resolves relative/absolute paths (handles ~, ., ..) into normalized path string
     resolvePath(cwd, targetPath = ".") {
         if (!targetPath || targetPath === "~") return this.getHomePath();
         if (targetPath.startsWith("~/")) {
@@ -88,7 +164,7 @@ const AtherVFS = {
         return "/" + stack.join("/");
     },
 
-    getNode(path) {
+    getNode(path, followSymlinks = true) {
         if (path === "/") return this.tree;
         const parts = path.split("/").filter(Boolean);
         let current = this.tree;
@@ -98,6 +174,9 @@ const AtherVFS = {
                 return null;
             }
             current = current.children[part];
+            if (followSymlinks && current && current.type === "symlink") {
+                current = this.getNode(current.target, true);
+            }
         }
         return current;
     },
