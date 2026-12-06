@@ -13,11 +13,20 @@ const AtherOS = {
     applyBranding() {
         document.title = AtherConfig.osName;
         document.getElementById("boot-os-name").textContent = AtherConfig.osName;
-        document.body.style.background = AtherConfig.wallpaper;
+        this.updateWallpaper(AtherConfig.wallpaper);
 
         this.updateOSIcon(AtherConfig.osIcon);
         this.updateUserAvatar(AtherConfig.userAvatar);
         this.updateUserName(AtherConfig.userName);
+    },
+
+    updateWallpaper(wp) {
+        if (!wp) return;
+        const isCssFunc = wp.startsWith("url(") || wp.includes("gradient(");
+        document.body.style.backgroundImage = isCssFunc ? wp : `url("${wp}")`;
+        document.body.style.backgroundSize = "contain";
+        document.body.style.backgroundPosition = "center center";
+        document.body.style.backgroundRepeat = "no-repeat";
     },
 
     updateOSIcon(src) {
