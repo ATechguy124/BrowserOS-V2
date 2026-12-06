@@ -28,9 +28,7 @@ const AtherApps = [
 
             const renderDir = () => {
                 const node = AtherVFS.getNode(currentPath);
-                if (!node || node.type !== "dir") {
-                    currentPath = "/";
-                }
+                if (!node || node.type !== "dir") currentPath = "/";
                 const dirNode = AtherVFS.getNode(currentPath);
                 pathInput.value = currentPath;
                 grid.innerHTML = "";
@@ -114,7 +112,7 @@ const AtherApps = [
                 if (!name) return;
                 const dirNode = AtherVFS.getNode(currentPath);
                 if (dirNode.children[name]) return alert("An item with that name already exists.");
-                dirNode.children[name] = { type: "dir", children: {} };
+                dirNode.children[name] = { type: "dir", mode: "755", owner: AtherConfig.userName.toLowerCase(), group: AtherConfig.userName.toLowerCase(), children: {} };
                 AtherVFS.save();
                 renderDir();
             });
@@ -124,7 +122,7 @@ const AtherApps = [
                 if (!name) return;
                 const dirNode = AtherVFS.getNode(currentPath);
                 if (dirNode.children[name]) return alert("An item with that name already exists.");
-                dirNode.children[name] = { type: "file", content: "" };
+                dirNode.children[name] = { type: "file", mode: "644", owner: AtherConfig.userName.toLowerCase(), group: AtherConfig.userName.toLowerCase(), content: "" };
                 AtherVFS.save();
                 renderDir();
             });
@@ -180,10 +178,8 @@ const AtherApps = [
                 if (!target) return;
                 const resolved = AtherVFS.resolvePath(AtherVFS.getHomePath(), target);
                 const { parent, name } = AtherVFS.getParentAndName(resolved);
-                if (!parent || parent.type !== "dir") {
-                    return alert("Target directory does not exist.");
-                }
-                parent.children[name] = { type: "file", content: area.value };
+                if (!parent || parent.type !== "dir") return alert("Target directory does not exist.");
+                parent.children[name] = { type: "file", mode: "644", owner: AtherConfig.userName.toLowerCase(), group: AtherConfig.userName.toLowerCase(), content: area.value };
                 AtherVFS.save();
                 loadFile(resolved);
             });
@@ -199,12 +195,12 @@ const AtherApps = [
         id: "terminal",
         name: "Terminal",
         icon: AtherConfig.appIcons.terminal,
-        width: 560,
-        height: 380,
+        width: 580,
+        height: 390,
         render: () => `
             <div style="font-family:monospace; font-size:13px; color:#22c55e; height:100%; display:flex; flex-direction:column; position:relative;">
                 <div id="term-shell-view" style="height:100%; display:flex; flex-direction:column;">
-                    <div id="term-output" style="flex:1; overflow-y:auto; margin-bottom:8px; white-space:pre-wrap; line-height:1.4;">AtherOS Kernel v1.2.0 — Type 'help' for commands.\n\n</div>
+                    <div id="term-output" style="flex:1; overflow-y:auto; margin-bottom:8px; white-space:pre-wrap; line-height:1.4;">AtherOS Kernel v2.0.0 — Type 'help' or 'man &lt;cmd&gt;' for commands.\n\n</div>
                     <div style="display:flex; gap:6px; align-items:center;">
                         <span id="term-prompt" style="color:#38bdf8; white-space:nowrap;"></span>
                         <input id="term-input" type="text" autocomplete="off" spellcheck="false" style="flex:1; min-width:0; background:transparent; border:none; color:white; font-family:monospace; outline:none;" autofocus>
@@ -240,6 +236,8 @@ const AtherApps = [
             const nanoStatus = winEl.querySelector("#nano-status");
 
             let nanoState = null;
+            let yankBuffer = "";
+            let historyIndex = 0;
 
             const escapeHTML = (str) => str
                 .replace(/&/g, "&amp;")
@@ -265,7 +263,7 @@ const AtherApps = [
                     nanoStatus.textContent = "[ Error writing file: Invalid directory ]";
                     return false;
                 }
-                parent.children[name] = { type: "file", content: nanoEditor.value };
+                parent.children[name] = { type: "file", mode: "644", owner: shell.currentUser, group: shell.currentUser, content: nanoEditor.value };
                 AtherVFS.save();
                 nanoState.dirty = false;
                 nanoState.isNew = false;
@@ -316,6 +314,87 @@ const AtherApps = [
             });
 
             input.addEventListener("keydown", (e) => {
+                // Up / Down Arrow History Navigation
+                if (e.key === "ArrowUp") {
+                    e.preventDefault();
+                    if (historyIndex > 0) {
+                        historyIndex--;
+                        input.value = shell.history[historyIndex] || "";
+                    }
+                    return;
+                }
+                if (e.key === "ArrowDown") {
+                    e.preventDefault();
+                    if (historyIndex < shell.history.length - 1) {
+                        historyIndex++;
+                        input.value = shell.history[historyIndex] || "";
+                    } else {
+                        historyIndex = shell.history.length;
+                        input.value = "";
+                    }
+                    return;
+                }
+
+                // Linux Terminal Readline Keyboard Shortcuts
+                if (e.ctrlKey) {
+                    const k = e.key.toLowerCase();
+                    const pos = input.selectionStart;
+
+                    if (k === "c") {
+                        e.preventDefault();
+                        output.innerHTML += `<div><span style="color:#38bdf8;">${escapeHTML(shell.getPrompt())}</span> <span style="color:white;">${escapeHTML(input.value)}^C</span></div>`;
+                        input.value = "";
+                        output.scrollTop = output.scrollHeight;
+                    } else if (k === "z") {
+                        e.preventDefault();
+                        if (input.value.trim()) {
+                            const jobId = shell.jobs.length + 1;
+                            shell.jobs.push({ id: jobId, pid: 1000 + jobId, cmd: input.value.trim(), status: "Stopped" });
+                            output.innerHTML += `<div>[${jobId}]+  Stopped                 ${escapeHTML(input.value)}</div>`;
+                            input.value = "";
+                        }
+                    } else if (k === "l") {
+                        e.preventDefault();
+                        output.innerHTML = "";
+                    } else if (k === "u") {
+                        e.preventDefault();
+                        yankBuffer = input.value.slice(0, pos);
+                        input.value = input.value.slice(pos);
+                        input.setSelectionRange(0, 0);
+                    } else if (k === "k") {
+                        e.preventDefault();
+                        yankBuffer = input.value.slice(pos);
+                        input.value = input.value.slice(0, pos);
+                    } else if (k === "w") {
+                        e.preventDefault();
+                        const before = input.value.slice(0, pos);
+                        const after = input.value.slice(pos);
+                        const match = before.match(/(\S+\s*)$/);
+                        if (match) {
+                            yankBuffer = match[0];
+                            const nextBefore = before.slice(0, before.length - match[0].length);
+                            input.value = nextBefore + after;
+                            input.setSelectionRange(nextBefore.length, nextBefore.length);
+                        }
+                    } else if (k === "y") {
+                        e.preventDefault();
+                        const before = input.value.slice(0, pos);
+                        const after = input.value.slice(pos);
+                        input.value = before + yankBuffer + after;
+                        const nextPos = pos + yankBuffer.length;
+                        input.setSelectionRange(nextPos, nextPos);
+                    } else if (k === "r") {
+                        e.preventDefault();
+                        const query = input.value;
+                        const found = [...shell.history].reverse().find(h => h.includes(query));
+                        if (found) input.value = found;
+                    } else if (k === "d" && input.value === "") {
+                        e.preventDefault();
+                        AtherOS.closeApp("terminal");
+                    }
+                    return;
+                }
+
                 if (e.key === "Enter") {
                     const cmd = input.value;
                     const currentPrompt = shell.getPrompt();
@@ -326,15 +405,22 @@ const AtherApps = [
                         output.innerHTML = "";
                     } else {
                         const result = shell.execute(cmd);
-                        if (result && typeof result === "object" && result.action === "nano") {
-                            input.value = "";
-                            openNano(result);
-                            return;
+                        if (result && typeof result === "object") {
+                            if (result.action === "nano") {
+                                input.value = "";
+                                historyIndex = shell.history.length;
+                                openNano(result);
+                                return;
+                            } else if (result.action === "exit") {
+                                AtherOS.closeApp("terminal");
+                                return;
+                            }
                         } else if (result) {
                             output.innerHTML += `<div>${escapeHTML(result)}</div>`;
                         }
                     }
 
+                    historyIndex = shell.history.length;
                     promptEl.textContent = shell.getPrompt();
                     input.value = "";
                     output.scrollTop = output.scrollHeight;
