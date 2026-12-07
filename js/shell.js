@@ -453,6 +453,32 @@ class AtherShell {
         },
         vi(args) { return this.commands.nano.call(this, args); },
         vim(args) { return this.commands.nano.call(this, args); },
+        
+        // --- Desktop / Display Manager Control ---
+        "dm-tool"(args) {
+            const sub = args[0];
+            const target = (args[1] || "").toLowerCase();
+            if (sub === "switch" && ["xfce", "lightdm", "terminal"].includes(target)) {
+                setTimeout(() => AtherOS.setDesktopManager(target, true), 50);
+                return `Switching session to ${target}...`;
+            }
+            if (sub === "switch-to-greeter") {
+                document.getElementById("lock-btn").click();
+                return "";
+            }
+            return "Usage: dm-tool switch <xfce|lightdm|terminal> | dm-tool switch-to-greeter";
+        },
+        startx() {
+            setTimeout(() => AtherOS.setDesktopManager("xfce", true), 50);
+            return "Starting XFCE desktop session...";
+        },
+        startxfce4() {
+            return this.commands.startx.call(this);
+        },
+        lightdm() {
+            setTimeout(() => AtherOS.setDesktopManager("lightdm", true), 50);
+            return "Starting LightDM session...";
+        },
 
         // --- Searching & Text Processing ---
         find(args) {
