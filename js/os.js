@@ -1,9 +1,11 @@
 const AtherOS = {
     zIndexCounter: 100,
     openWindows: {},
+    desktopManager: localStorage.getItem("atheros_dm") || AtherConfig.defaultDesktopManager || "xfce",
 
     init() {
         this.applyBranding();
+        this.syncDMSelectors();
         this.renderDesktopIcons();
         this.renderStartMenu();
         this.setupEventListeners();
@@ -18,6 +20,82 @@ const AtherOS = {
         this.updateOSIcon(AtherConfig.osIcon);
         this.updateUserAvatar(AtherConfig.userAvatar);
         this.updateUserName(AtherConfig.userName);
+    },
+
+    syncDMSelectors() {
+        const loginSelect = document.getElementById("login-dm-select");
+        const ldmSelect = document.getElementById("ldm-quick-switch");
+        if (loginSelect) loginSelect.value = this.desktopManager;
+        if (ldmSelect) ldmSelect.value = this.desktopManager;
+    },
+
+    setDesktopManager(mode, isLoggedIn = true) {
+        const validModes = ["xfce", "lightdm", "terminal"];
+        if (!validModes.includes(mode)) return false;
+
+        this.desktopManager = mode;
+        localStorage.setItem("atheros_dm", mode);
+        this.syncDMSelectors();
+
+        // Update body theme class
+        document.body.classList.remove("dm-xfce", "dm-lightdm", "dm-terminal");
+        document.body.classList.add(`dm-${mode}`);
+
+        // Update labels
+        const label = mode === "xfce" ? "XFCE" : mode === "lightdm" ? "LightDM" : "TTY1";
+        const startLabel = document.getElementById("start-dm-label");
+        const trayLabel = document.getElementById("tray-dm-indicator");
+        if (startLabel) startLabel.textContent = label;
+        if (trayLabel) trayLabel.textContent = label;
+
+        if (!isLoggedIn) return true;
+
+        const desktop = document.getElementById("desktop");
+        const ttyDesktop = document.getElementById("tty-desktop");
+        const lightdmTopbar = document.getElementById("lightdm-topbar");
+        const bootScreen = document.getElementById("boot-screen");
+
+        bootScreen.classList.add("hidden");
+
+        if (mode === "terminal") {
+            desktop.classList.add("hidden");
+            ttyDesktop.classList.remove("hidden");
+            this.mountTTYTerminal();
+        } else {
+            ttyDesktop.classList.add("hidden");
+            desktop.classList.remove("hidden");
+
+            if (mode === "lightdm") {
+                lightdmTopbar.classList.remove("hidden");
+            } else {
+                lightdmTopbar.classList.add("hidden");
+            }
+            this.rescaleAllWindows();
+        }
+        return true;
+    },
+
+    mountTTYTerminal() {
+        const tty = document.getElementById("tty-desktop");
+        const termApp = AtherApps.find(a => a.id === "terminal");
+        if (!termApp) return;
+
+        tty.innerHTML = `
+            <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #1e293b; padding-bottom:8px; margin-bottom:10px; font-size:12px; color:#94a3b8;">
+                <span>AtherOS TTY1 (Console Session) — Type <b>startx</b> for XFCE or <b>dm-tool switch lightdm</b> for LightDM</span>
+                <div style="display:flex; gap:6px;">
+                    <button id="tty-to-xfce" class="btn-primary" style="padding:3px 10px; font-size:11px;">Switch to XFCE</button>
+                    <button id="tty-to-lightdm" style="padding:3px 10px; font-size:11px; border-radius:6px; border:1px solid #334155; background:#1e293b; color:white; cursor:pointer;">Switch to LightDM</button>
+                </div>
+            </div>
+            <div class="window-body" style="flex:1; padding:0; overflow:hidden;">
+                ${termApp.render()}
+            </div>
+        `;
+
+        tty.querySelector("#tty-to-xfce").addEventListener("click", () => this.setDesktopManager("xfce", true));
+        tty.querySelector("#tty-to-lightdm").addEventListener("click", () => this.setDesktopManager("lightdm", true));
+        termApp.onInit(tty);
     },
 
     updateWallpaper(wp) {
@@ -46,20 +124,26 @@ const AtherOS = {
         document.getElementById("start-user-name").textContent = name;
     },
 
+    getTopOffset() {
+        return this.desktopManager === "lightdm" ? 32 : 0;
+    },
+
     getTaskbarHeight() {
-        return document.getElementById("taskbar").offsetHeight || 48;
+        const tb = document.getElementById("taskbar");
+        return (tb && tb.offsetHeight ? tb.offsetHeight : 48) + (this.desktopManager === "lightdm" ? 12 : 0);
     },
 
     getScaledDimensions(preferredW, preferredH, indexOffset = 0) {
         const vw = window.innerWidth;
-        const vh = window.innerHeight - this.getTaskbarHeight();
+        const topOffset = this.getTopOffset();
+        const vh = window.innerHeight - this.getTaskbarHeight() - topOffset;
 
         if (vw <= 768) {
             return {
                 width: vw - 16,
                 height: vh - 16,
                 left: 8,
-                top: 8
+                top: topOffset + 8
             };
         }
 
@@ -67,10 +151,10 @@ const AtherOS = {
         const height = Math.min(preferredH, Math.floor(vh * 0.85));
 
         const maxLeft = Math.max(10, vw - width - 10);
-        const maxTop = Math.max(10, vh - height - 10);
+        const maxTop = Math.max(topOffset + 10, topOffset + vh - height - 10);
 
         const left = Math.min(80 + indexOffset * 28, maxLeft);
-        const top = Math.min(50 + indexOffset * 28, maxTop);
+        const top = Math.min(topOffset + 40 + indexOffset * 28, maxTop);
 
         return { width, height, left, top };
     },
@@ -106,6 +190,8 @@ const AtherOS = {
     },
 
     openApp(appId) {
+        if (this.desktopManager === "terminal") return;
+
         if (this.openWindows[appId]) {
             const existing = this.openWindows[appId];
             existing.el.classList.remove("hidden");
@@ -200,7 +286,8 @@ const AtherOS = {
     toggleMaximize(appId) {
         const win = this.openWindows[appId];
         if (!win) return;
-        const availHeight = window.innerHeight - this.getTaskbarHeight();
+        const topOffset = this.getTopOffset();
+        const availHeight = window.innerHeight - this.getTaskbarHeight() - topOffset;
 
         if (!win.isMaximized) {
             win.prevRect = {
@@ -209,7 +296,7 @@ const AtherOS = {
                 width: win.el.style.width,
                 height: win.el.style.height
             };
-            win.el.style.top = "0px";
+            win.el.style.top = `${topOffset}px`;
             win.el.style.left = "0px";
             win.el.style.width = `${window.innerWidth}px`;
             win.el.style.height = `${availHeight}px`;
@@ -225,13 +312,14 @@ const AtherOS = {
 
     rescaleAllWindows() {
         const vw = window.innerWidth;
-        const vh = window.innerHeight - this.getTaskbarHeight();
+        const topOffset = this.getTopOffset();
+        const vh = window.innerHeight - this.getTaskbarHeight() - topOffset;
 
         Object.values(this.openWindows).forEach(win => {
             const el = win.el;
             if (win.isMaximized || vw <= 768) {
                 el.style.left = vw <= 768 ? "8px" : "0px";
-                el.style.top = vw <= 768 ? "8px" : "0px";
+                el.style.top = vw <= 768 ? `${topOffset + 8}px` : `${topOffset}px`;
                 el.style.width = vw <= 768 ? `${vw - 16}px` : `${vw}px`;
                 el.style.height = vw <= 768 ? `${vh - 16}px` : `${vh}px`;
                 return;
@@ -240,7 +328,7 @@ const AtherOS = {
             const curW = Math.min(el.offsetWidth, vw - 16);
             const curH = Math.min(el.offsetHeight, vh - 16);
             const curL = Math.max(0, Math.min(el.offsetLeft, vw - curW));
-            const curT = Math.max(0, Math.min(el.offsetTop, vh - curH));
+            const curT = Math.max(topOffset, Math.min(el.offsetTop, topOffset + vh - curH));
 
             el.style.width = `${curW}px`;
             el.style.height = `${curH}px`;
@@ -261,11 +349,12 @@ const AtherOS = {
 
         const onDrag = (clientX, clientY) => {
             if (!isDragging) return;
+            const topOffset = this.getTopOffset();
             const maxLeft = window.innerWidth - winEl.offsetWidth;
             const maxTop = window.innerHeight - this.getTaskbarHeight() - winEl.offsetHeight;
 
             const nextLeft = Math.max(0, Math.min(clientX - offsetX, maxLeft));
-            const nextTop = Math.max(0, Math.min(clientY - offsetY, maxTop));
+            const nextTop = Math.max(topOffset, Math.min(clientY - offsetY, maxTop));
 
             winEl.style.left = `${nextLeft}px`;
             winEl.style.top = `${nextTop}px`;
@@ -288,14 +377,23 @@ const AtherOS = {
     },
 
     setupEventListeners() {
+        const loginSelect = document.getElementById("login-dm-select");
+        loginSelect.addEventListener("change", (e) => {
+            this.setDesktopManager(e.target.value, false);
+        });
+
         document.getElementById("login-btn").addEventListener("click", () => {
-            document.getElementById("boot-screen").classList.add("hidden");
-            document.getElementById("desktop").classList.remove("hidden");
+            this.setDesktopManager(loginSelect.value, true);
+        });
+
+        document.getElementById("ldm-quick-switch").addEventListener("change", (e) => {
+            this.setDesktopManager(e.target.value, true);
         });
 
         document.getElementById("lock-btn").addEventListener("click", () => {
             document.getElementById("start-menu").classList.add("hidden");
             document.getElementById("desktop").classList.add("hidden");
+            document.getElementById("tty-desktop").classList.add("hidden");
             document.getElementById("boot-screen").classList.remove("hidden");
         });
 
@@ -317,7 +415,10 @@ const AtherOS = {
     startClock() {
         const update = () => {
             const now = new Date();
-            document.getElementById("clock").textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            document.getElementById("clock").textContent = timeStr;
+            const ldmClock = document.getElementById("ldm-clock");
+            if (ldmClock) ldmClock.textContent = timeStr;
         };
         update();
         setInterval(update, 1000);
