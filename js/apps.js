@@ -683,16 +683,26 @@ const AtherApps = [
         }
     },
     {
+                 {
         id: "settings",
         name: "Settings",
         icon: AtherConfig.appIcons.settings,
         width: 440,
-        height: 420,
+        height: 460,
         render: () => `
             <div style="display:flex; flex-direction:column; gap:15px; font-size:13px;">
                 <h3>Personalize AtherOS</h3>
-                <p style="color:var(--text-muted);">Test custom icons & wallpaper live here, or edit <b>js/config.js</b> to make them permanent on GitHub.</p>
+                <p style="color:var(--text-muted);">Customize your desktop manager, icons, and wallpaper live, or edit <b>js/config.js</b> for GitHub.</p>
                 
+                <div>
+                    <label><b>Desktop / Display Manager:</b></label><br>
+                    <select id="settings-dm-select" style="margin-top:5px; padding:6px 10px; border-radius:6px; border:1px solid var(--glass-border); background:#0f172a; color:white; width:100%;">
+                        <option value="xfce" ${AtherOS.desktopManager === "xfce" ? "selected" : ""}>XFCE Desktop Environment</option>
+                        <option value="lightdm" ${AtherOS.desktopManager === "lightdm" ? "selected" : ""}>LightDM Greeter & Dock Session</option>
+                        <option value="terminal" ${AtherOS.desktopManager === "terminal" ? "selected" : ""}>Terminal (Full-Screen TTY1 Console)</option>
+                    </select>
+                </div>
+
                 <div>
                     <label><b>Change Wallpaper:</b></label><br>
                     <input type="file" id="upload-wallpaper" accept="image/*" style="margin-top:5px; max-width:100%;">
@@ -718,6 +728,10 @@ const AtherApps = [
             </div>
         `,
         onInit: (winEl) => {
+            winEl.querySelector("#settings-dm-select").addEventListener("change", (e) => {
+                AtherOS.setDesktopManager(e.target.value, true);
+            });
+
             const readImage = (input, callback) => {
                 input.addEventListener("change", (e) => {
                     const file = e.target.files[0];
@@ -746,4 +760,4 @@ const AtherApps = [
             });
         }
     }
-];
+]
