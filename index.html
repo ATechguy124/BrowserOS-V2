@@ -4,38 +4,68 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>AtherOS</title>
-    <!-- Dynamic Favicon set by config.js -->
     <link id="os-favicon" rel="icon" type="image/png" href="">
     <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 
-    <!-- Boot / Lock Screen -->
+    <!-- Boot / Login Screen -->
     <div id="boot-screen">
         <div class="boot-content">
             <img id="boot-os-logo" src="" alt="AtherOS Logo" class="boot-logo">
             <h1 id="boot-os-name">AtherOS</h1>
-            <div class="user-login-card" id="login-btn">
+            <div class="user-login-card" id="login-card">
                 <img id="login-user-avatar" src="" alt="User Avatar" class="avatar-large">
                 <span id="login-user-name">User</span>
-                <button class="btn-primary">Sign In</button>
+                
+                <!-- Desktop / Display Manager Session Selector -->
+                <div class="session-picker" onclick="event.stopPropagation()">
+                    <label for="login-dm-select">Session:</label>
+                    <select id="login-dm-select">
+                        <option value="xfce">XFCE Desktop</option>
+                        <option value="lightdm">LightDM Greeter</option>
+                        <option value="terminal">Terminal (TTY1)</option>
+                    </select>
+                </div>
+
+                <button id="login-btn" class="btn-primary">Sign In</button>
             </div>
         </div>
     </div>
 
-    <!-- Main Desktop Environment -->
+    <!-- Full-Screen Terminal (TTY) Desktop Mode -->
+    <div id="tty-desktop" class="hidden"></div>
+
+    <!-- Main Graphical Desktop Environment (XFCE / LightDM) -->
     <div id="desktop" class="hidden">
+        <!-- LightDM Top Greeter Bar (Visible only in LightDM mode) -->
+        <div id="lightdm-topbar" class="glass hidden">
+            <div class="ldm-left">
+                <span id="ldm-hostname">atheros</span>
+                <span class="ldm-badge">LightDM Session</span>
+            </div>
+            <div class="ldm-right">
+                <select id="ldm-quick-switch" title="Switch Desktop Manager">
+                    <option value="lightdm">LightDM</option>
+                    <option value="xfce">XFCE</option>
+                    <option value="terminal">Terminal (TTY)</option>
+                </select>
+                <span id="ldm-clock">12:00 PM</span>
+            </div>
+        </div>
+
         <!-- Desktop App Icons Grid -->
         <div id="desktop-icons"></div>
 
         <!-- Active Windows Container -->
         <div id="windows-container"></div>
 
-        <!-- Start Menu -->
+        <!-- Start / Applications Menu -->
         <div id="start-menu" class="glass hidden">
             <div class="start-header">
                 <img id="start-user-avatar" src="" alt="User" class="avatar-small">
                 <span id="start-user-name">User</span>
+                <span id="start-dm-label" class="dm-pill">XFCE</span>
             </div>
             <div class="start-apps" id="start-menu-apps"></div>
             <div class="start-footer">
@@ -43,19 +73,20 @@
             </div>
         </div>
 
-        <!-- Bottom Taskbar -->
+        <!-- Bottom Taskbar / Panel -->
         <div id="taskbar" class="glass">
-            <button id="start-btn" title="Start Menu">
+            <button id="start-btn" title="Applications Menu">
                 <img id="taskbar-os-logo" src="" alt="Start">
+                <span id="start-btn-text" class="hidden">Applications</span>
             </button>
             <div id="taskbar-apps"></div>
             <div id="system-tray">
+                <span id="tray-dm-indicator" class="dm-pill">XFCE</span>
                 <span id="clock">12:00 PM</span>
             </div>
         </div>
     </div>
 
-    <!-- Load Config first, then Apps, then Core OS -->
     <script src="js/config.js"></script>
     <script src="js/vfs.js"></script>
     <script src="js/shell.js"></script>
