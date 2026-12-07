@@ -378,33 +378,49 @@ const AtherOS = {
 
     setupEventListeners() {
         const loginSelect = document.getElementById("login-dm-select");
-        loginSelect.addEventListener("change", (e) => {
-            this.setDesktopManager(e.target.value, false);
-        });
+        if (loginSelect) {
+            loginSelect.addEventListener("change", (e) => {
+                this.setDesktopManager(e.target.value, false);
+            });
+        }
 
-        document.getElementById("login-btn").addEventListener("click", () => {
-            this.setDesktopManager(loginSelect.value, true);
-        });
+        const loginBtn = document.getElementById("login-btn");
+        if (loginBtn) {
+            loginBtn.addEventListener("click", () => {
+                const chosenMode = loginSelect ? loginSelect.value : this.desktopManager;
+                this.setDesktopManager(chosenMode, true);
+            });
+        }
 
-        document.getElementById("ldm-quick-switch").addEventListener("change", (e) => {
-            this.setDesktopManager(e.target.value, true);
-        });
+        const ldmSwitch = document.getElementById("ldm-quick-switch");
+        if (ldmSwitch) {
+            ldmSwitch.addEventListener("change", (e) => {
+                this.setDesktopManager(e.target.value, true);
+            });
+        }
 
-        document.getElementById("lock-btn").addEventListener("click", () => {
-            document.getElementById("start-menu").classList.add("hidden");
-            document.getElementById("desktop").classList.add("hidden");
-            document.getElementById("tty-desktop").classList.add("hidden");
-            document.getElementById("boot-screen").classList.remove("hidden");
-        });
+        const lockBtn = document.getElementById("lock-btn");
+        if (lockBtn) {
+            lockBtn.addEventListener("click", () => {
+                document.getElementById("start-menu").classList.add("hidden");
+                document.getElementById("desktop").classList.add("hidden");
+                document.getElementById("tty-desktop").classList.add("hidden");
+                document.getElementById("boot-screen").classList.remove("hidden");
+            });
+        }
 
-        document.getElementById("start-btn").addEventListener("click", (e) => {
-            e.stopPropagation();
-            document.getElementById("start-menu").classList.toggle("hidden");
-        });
+        const startBtn = document.getElementById("start-btn");
+        if (startBtn) {
+            startBtn.addEventListener("click", (e) => {
+                e.stopPropagation();
+                document.getElementById("start-menu").classList.toggle("hidden");
+            });
+        }
 
         document.addEventListener("click", (e) => {
             const startMenu = document.getElementById("start-menu");
-            if (!startMenu.contains(e.target) && e.target.id !== "start-btn") {
+            const btn = document.getElementById("start-btn");
+            if (startMenu && !startMenu.contains(e.target) && (!btn || !btn.contains(e.target))) {
                 startMenu.classList.add("hidden");
             }
         });
@@ -416,7 +432,8 @@ const AtherOS = {
         const update = () => {
             const now = new Date();
             const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-            document.getElementById("clock").textContent = timeStr;
+            const clock = document.getElementById("clock");
+            if (clock) clock.textContent = timeStr;
             const ldmClock = document.getElementById("ldm-clock");
             if (ldmClock) ldmClock.textContent = timeStr;
         };
