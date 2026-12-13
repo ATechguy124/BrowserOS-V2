@@ -683,7 +683,6 @@ const AtherApps = [
         }
     },
     {
-                 {
         id: "settings",
         name: "Settings",
         icon: AtherConfig.appIcons.settings,
@@ -760,4 +759,4 @@ const AtherApps = [
             });
         }
     }
-]
+];
